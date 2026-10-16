@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consola de eventos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #f6f7f9; color: #1d2330; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    #estado { font-size: 13px; color: #5b6475; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #e3e6eb; }
+    th { background: #eef0f4; font-weight: 600; }
+    tr.g1 td { background: #fff7e0; }
+    tr.g2 td { background: #fde8e8; font-weight: 600; }
+    tr.nuevo { animation: destello 1.5s ease-out; }
+    @keyframes destello { from { background: #d7ecff; } }
+  </style>
+</head>
+<body>
+  <h1>Consola de eventos</h1>
+  <div id="estado">Conectando…</div>
+  <table>
+    <thead>
+      <tr><th>Hora</th><th>Edificio</th><th>Sistema</th><th>Evento</th><th>Dispositivo</th><th>Detalle</th></tr>
+    </thead>
+    <tbody id="eventos"></tbody>
+  </table>
+  {{ eventos|json_script:"eventos-iniciales" }}
+  <script>
+    const cuerpo = document.getElementById("eventos");
+    const estado = document.getElementById("estado");
+
+    function fila(evento, nuevo) {
+      const tr = document.createElement("tr");
+      tr.className = "g" + evento.gravedad + (nuevo ? " nuevo" : "");
+      const hora = new Date(evento.ocurrido_en).toLocaleString("es-CL");
+      for (const valor of [hora, evento.edificio, evento.sistema, evento.tipo, evento.dispositivo, evento.descripcion]) {
+        const td = document.createElement("td");
+        td.textContent = valor;
+        tr.appendChild(td);
+      }
+      return tr;
+    }
+
+    for (const evento of JSON.parse(document.getElementById("eventos-iniciales").textContent)) {
+      cuerpo.appendChild(fila(evento, false));
+    }
+
+    function conectar() {
+      const protocolo = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${protocolo}://${location.host}/ws/consola/`);
+      ws.onopen = () => { estado.textContent = "En vivo"; };
+      ws.onmessage = (mensaje) => {
+        cuerpo.prepend(fila(JSON.parse(mensaje.data), true));
+        while (cuerpo.rows.length > 200) cuerpo.deleteRow(-1);
+      };
+      ws.onclose = () => {
+        estado.textContent = "Sin conexión, reintentando…";
+        setTimeout(conectar, 3000);
+      };
+    }
+    conectar();
+  </script>
+</body>
+</html>
