@@ -10,12 +10,17 @@ import threading
 import time
 
 from conectores.simulador import Simulador
+from conectores.zogal_cctv import ZogalCCTV
 from nucleo.cola import Cola
 from nucleo.publicador import Publicador
 
 logger = logging.getLogger("agente")
 
-CONECTORES = {"simulador": Simulador}
+# Cada conector se arma con los argumentos de la línea de comandos.
+CONECTORES = {
+    "simulador": lambda argumentos: Simulador(),
+    "zogal": lambda argumentos: ZogalCCTV(argumentos.zogal_url),
+}
 
 
 def leer_argumentos():
@@ -25,6 +30,7 @@ def leer_argumentos():
     parser.add_argument("--mqtt-port", type=int, default=1883)
     parser.add_argument("--cola", default="cola.sqlite3", help="Archivo de la cola local")
     parser.add_argument("--conector", action="append", choices=sorted(CONECTORES), help="Se puede repetir")
+    parser.add_argument("--zogal-url", default="http://127.0.0.1:8080", help="Dirección de ZOGAL CCTV (conector zogal)")
     return parser.parse_args()
 
 
@@ -41,7 +47,7 @@ def main():
 
     hilos = []
     for nombre in argumentos.conector or ["simulador"]:
-        conector = CONECTORES[nombre]()
+        conector = CONECTORES[nombre](argumentos)
         hilo = threading.Thread(target=conector.ejecutar, args=(emitir, detener), name=nombre, daemon=True)
         hilo.start()
         hilos.append(hilo)
