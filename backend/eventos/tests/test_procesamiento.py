@@ -71,3 +71,12 @@ def test_rechaza_mensajes_invalidos(edificio, payload):
     with pytest.raises(MensajeInvalido):
         procesar_mensaje(payload)
     assert Evento.objects.count() == 0
+
+
+def test_api_entrega_ultimos_eventos(client, edificio):
+    procesar_mensaje(mensaje(tipo="puerta_forzada", gravedad=2))
+    respuesta = client.get("/api/eventos/")
+    assert respuesta.status_code == 200
+    [evento] = respuesta.json()
+    assert evento["tipo"] == "puerta_forzada"
+    assert evento["gravedad"] == 2
